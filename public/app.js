@@ -228,6 +228,9 @@ async function handleAuthSubmit(event) {
       localStorage.setItem('taskaro_user', JSON.stringify(data.user));
       state.token = data.token;
       state.user = data.user;
+      state.authMode = 'signin';
+      const authForm = document.getElementById('authForm');
+      if (authForm) authForm.reset();
       showToast('Account created successfully!', 'success');
       showApp();
     } catch (err) {
@@ -261,6 +264,23 @@ function handleLogout() {
   localStorage.removeItem('taskaro_user');
   state.token = null;
   state.user = null;
+  state.authMode = 'signin';
+  state.tasks = [];
+  state.routines = [];
+  state.plans = [];
+  state.notes = [];
+  state.schedules = [];
+  state.notifications = [];
+  state.users = [];
+  state.teams = [];
+  state.projects = [];
+  state.stats = {};
+  state.selectedChatUserId = null;
+
+  const authForm = document.getElementById('authForm');
+  if (authForm) authForm.reset();
+  switchPortalRole('user');
+
   showToast('Signed out successfully', 'info');
   showAuth();
 }
