@@ -289,7 +289,8 @@ async function handleAuthSubmit(event) {
   }
 }
 
-function handleLogout() {
+function handleLogout(reasonMsg = 'Signed out successfully') {
+  if (!state.token && !state.user) return;
   localStorage.removeItem('taskaro_token');
   localStorage.removeItem('taskaro_user');
   state.token = null;
@@ -311,7 +312,7 @@ function handleLogout() {
   if (authForm) authForm.reset();
   switchPortalRole('user');
 
-  showToast('Signed out successfully', 'info');
+  showToast(typeof reasonMsg === 'string' ? reasonMsg : 'Signed out successfully', 'info');
   showAuth();
 }
 
@@ -394,7 +395,7 @@ async function apiCall(endpoint, method = 'GET', body = null) {
 
   const res = await fetch(`${API_BASE}${endpoint}`, options);
   if (res.status === 401) {
-    handleLogout();
+    handleLogout('Session expired. Please sign in again.');
     throw new Error('Session expired. Please log in again.');
   }
 
@@ -467,23 +468,15 @@ async function loadDashboardStats() {
       if (compRateEl) compRateEl.textContent = `${data.completionRate}%`;
 
       const dbBanner = document.getElementById('adminDbStatusBanner');
-      if (dbBanner && data.database) {
-        dbBanner.style.display = 'block';
-        if (data.database === 'postgresql') {
-          dbBanner.style.background = 'rgba(16, 185, 129, 0.12)';
-          dbBanner.style.color = '#047857';
-          dbBanner.style.border = '1px solid rgba(16, 185, 129, 0.35)';
-          dbBanner.textContent = '🟢 PostgreSQL Cloud Database Connected — Tasks, Users, Teams & Projects are permanently saved across restarts.';
-        } else if (data.isRailway) {
+      if (dbBanner) {
+        if (data.isRailway && data.database !== 'postgresql') {
+          dbBanner.style.display = 'block';
           dbBanner.style.background = 'rgba(239, 68, 68, 0.12)';
           dbBanner.style.color = '#b91c1c';
           dbBanner.style.border = '1px solid rgba(239, 68, 68, 0.35)';
           dbBanner.textContent = '⚠️ Temporary SQLite Active on Railway: Link PostgreSQL (DATABASE_URL) in Railway Variables so your data never resets on redeploy!';
         } else {
-          dbBanner.style.background = 'rgba(37, 99, 235, 0.08)';
-          dbBanner.style.color = '#1d4ed8';
-          dbBanner.style.border = '1px solid rgba(37, 99, 235, 0.25)';
-          dbBanner.textContent = '💾 Local SQLite Database Connected (data/taskaro_django.db).';
+          dbBanner.style.display = 'none';
         }
       }
 
