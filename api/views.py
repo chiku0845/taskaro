@@ -48,35 +48,11 @@ def get_auth_user(request):
     return None
 
 def ensure_user_starter_data(user):
-    if not user:
+    # Admins manage everything from scratch — never create prebuilt tasks, teams, or projects for admins.
+    if not user or user.role == 'admin':
         return
 
-    # 1. Shared Team
-    team = Team.objects.first()
-    if not team:
-        team = Team.objects.create(
-            team_id='team_' + secrets.token_hex(5),
-            name='MCA & Engineering Aspirants Group',
-            description='Collaborative workspace for task assignments, syllabus roadmaps and group discussions',
-            created_by=user.user_id
-        )
-    TeamMember.objects.get_or_create(team_id=team.team_id, user_id=user.user_id)
-
-    # 2. Shared Project
-    proj = Project.objects.filter(team_id=team.team_id).first()
-    if not proj:
-        proj = Project.objects.create(
-            project_id='proj_' + secrets.token_hex(5),
-            title='NIMCET 2026 Comprehensive Prep & Syllabus Tracker',
-            description='Milestone execution for Mathematics, Computer Awareness, Analytical Ability and Timed Mocks',
-            team_id=team.team_id,
-            lead_id=user.user_id,
-            status='Active',
-            deadline='2026-12-31',
-            progress=45
-        )
-
-    # 3. Default NIMCET Preparation Plan
+    # 1. Default NIMCET Preparation Plan (for standard user accounts only)
     if Plan.objects.filter(user_id=user.user_id).count() == 0:
         plan_id = 'plan_' + secrets.token_hex(5)
         p = Plan.objects.create(
@@ -111,7 +87,7 @@ def ensure_user_starter_data(user):
                 status=status_val
             )
 
-    # 4. Default Daily Routines (with streak and log entries for the consistency graph)
+    # 2. Default Daily Routines (with streak and log entries for the consistency graph)
     if Routine.objects.filter(user_id=user.user_id).count() == 0:
         routines_data = [
             ('Maths Practice - Vectors & Calculus', '06:30 AM', 4),
@@ -135,32 +111,6 @@ def ensure_user_starter_data(user):
             RoutineLog.objects.create(log_id='log_' + secrets.token_hex(6), routine_id=r.routine_id, user_id=user.user_id, date=yesterday_str, status='Completed')
             RoutineLog.objects.create(log_id='log_' + secrets.token_hex(6), routine_id=r.routine_id, user_id=user.user_id, date=day_before_str, status='Completed')
             RoutineLog.objects.create(log_id='log_' + secrets.token_hex(6), routine_id=r.routine_id, user_id=user.user_id, date=skip_day_str, status='Skipped')
-
-    # 5. Default Tasks
-    if Task.objects.filter(models.Q(assignee_id=user.user_id) | models.Q(creator_id=user.user_id)).count() == 0:
-        tasks_data = [
-            ('Solve 30 Coordinate Geometry MCQs', 'Practice NIMCET previous years questions on 2D lines and circles', 'High', 'In Progress', 60, 2.5, 'Mathematics'),
-            ('Revise Number System Conversions & Gates', 'Review 2s complement, binary arithmetic, and truth tables', 'High', 'Completed', 100, 1.5, 'Computer Awareness'),
-            ('Attempt Full-Length NIMCET Mock Test 1', 'Timed exam simulation of 120 questions in 2 hours', 'Urgent', 'Pending', 0, 2.0, 'Mock Test'),
-            ('Review Formulas for Differential Equations', 'Make quick formula cheat sheet for Calculus topics', 'Medium', 'In Progress', 40, 1.0, 'Mathematics')
-        ]
-        for title, desc, prio, stat, prog, dur, cat in tasks_data:
-            Task.objects.create(
-                task_id='task_' + secrets.token_hex(5),
-                title=title,
-                description=desc,
-                assignee_id=user.user_id,
-                creator_id=user.user_id,
-                team_id=team.team_id,
-                project_id=proj.project_id if proj else None,
-                priority=prio,
-                status=stat,
-                task_type='Independent',
-                deadline=(datetime.now(timezone.utc) + timedelta(days=7)).strftime('%Y-%m-%d %H:%M'),
-                progress=prog,
-                duration_hours=dur,
-                category=cat
-            )
 
 def seed_defaults():
     pass

@@ -396,6 +396,7 @@ async function loadUsersList() {
     if (state.user && state.user.role === 'admin') {
       const data = await apiCall('/users');
       state.users = data.users;
+      if (state.activeTab === 'admin-dashboard') renderAdminWorkloadSection();
     }
   } catch (err) {
     console.error(err);
@@ -420,6 +421,8 @@ async function loadDashboardStats() {
 
       const compRateEl = document.getElementById('analyticsCompRate');
       if (compRateEl) compRateEl.textContent = `${data.completionRate}%`;
+
+      if (state.activeTab === 'admin-dashboard') renderAdminDashboardCharts();
     } else {
       const total = data.totalTasks || 0;
       const pending = data.pending || 0;
@@ -1765,17 +1768,17 @@ function renderAdminWorkloadSection() {
   const container = document.getElementById('adminWorkloadContainer');
   if (!container) return;
 
-  const users = state.users.length > 0 ? state.users : [
-    { name: 'chiku', total_tasks: 8, completed_tasks: 0 },
-    { name: 'Prince Patyal', total_tasks: 0, completed_tasks: 0 },
-    { name: 'System Admin', total_tasks: 0, completed_tasks: 0 }
-  ];
+  const users = state.users || [];
+  if (users.length === 0) {
+    container.innerHTML = '<div style="color: var(--text-muted); padding: 1rem 0; font-size: 0.875rem;">No users registered yet.</div>';
+    return;
+  }
 
   container.innerHTML = users.map(u => {
     const total = u.total_tasks || 0;
     const completed = u.completed_tasks || 0;
     const active = Math.max(0, total - completed);
-    const pct = Math.min(100, Math.round((active / 8) * 100));
+    const pct = total > 0 ? Math.min(100, Math.round((active / Math.max(total, 1)) * 100)) : 0;
 
     return `
       <div class="workload-item">
@@ -1788,7 +1791,7 @@ function renderAdminWorkloadSection() {
             <span style="color: var(--text-muted);">${active} active / ${total} tasks</span>
           </div>
           <div class="progress-bar-bg">
-            <div class="progress-bar-fill" style="width: ${pct || 15}%;"></div>
+            <div class="progress-bar-fill" style="width: ${pct}%;"></div>
           </div>
         </div>
       </div>
@@ -1798,6 +1801,18 @@ function renderAdminWorkloadSection() {
 
 function renderAdminDashboardCharts() {
   if (typeof Chart === 'undefined') return;
+
+  // Compute weekly counts from actual tasks (Mon=0..Sun=6)
+  const createdByDay = [0, 0, 0, 0, 0, 0, 0];
+  const completedByDay = [0, 0, 0, 0, 0, 0, 0];
+  (state.tasks || []).forEach(t => {
+    const dt = t.created_at ? new Date(t.created_at) : new Date();
+    const dayIdx = (dt.getDay() + 6) % 7;
+    createdByDay[dayIdx] += 1;
+    if (t.status === 'Completed') {
+      completedByDay[dayIdx] += 1;
+    }
+  });
 
   // 1. Task Progress Weekly Spline Chart (Image 5)
   const ctxSpline = document.getElementById('chartTaskProgressSpline');
@@ -1810,7 +1825,7 @@ function renderAdminDashboardCharts() {
         datasets: [
           {
             label: 'Tasks Created',
-            data: [2, 4, 3, 6, 5, 8, 8],
+            data: createdByDay,
             borderColor: '#2563eb',
             backgroundColor: 'rgba(37, 99, 235, 0.12)',
             fill: true,
@@ -1819,7 +1834,7 @@ function renderAdminDashboardCharts() {
           },
           {
             label: 'Tasks Completed',
-            data: [1, 2, 2, 3, 3, 4, 5],
+            data: completedByDay,
             borderColor: '#059669',
             backgroundColor: 'transparent',
             tension: 0.4,
@@ -1832,7 +1847,7 @@ function renderAdminDashboardCharts() {
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { position: 'bottom' } },
-        scales: { y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.05)' } } }
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(0,0,0,0.05)' } } }
       }
     });
   }
@@ -1841,17 +1856,16 @@ function renderAdminDashboardCharts() {
   const ctxGauge = document.getElementById('chartStatusGauge');
   if (ctxGauge) {
     if (chartGaugeInstance) chartGaugeInstance.destroy();
+    const inProg = state.stats.inProgress ?? 0;
+    const pend = state.stats.pending ?? 0;
+    const over = state.stats.overdue ?? 0;
+    const comp = state.stats.completed ?? 0;
     chartGaugeInstance = new Chart(ctxGauge, {
       type: 'doughnut',
       data: {
         labels: ['In Progress', 'Pending', 'Overdue', 'Completed'],
         datasets: [{
-          data: [
-            state.stats.inProgress || 5,
-            state.stats.pending || 3,
-            state.stats.overdue || 2,
-            state.stats.completed || 0
-          ],
+          data: [inProg, pend, over, comp],
           backgroundColor: ['#2563eb', '#f59e0b', '#ef4444', '#10b981'],
           borderWidth: 0
         }]
