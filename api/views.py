@@ -793,6 +793,28 @@ class UserStatusView(APIView):
         UserAccount.objects.filter(user_id=pk).update(account_status=status_val)
         return Response({'message': f'User account {status_val} successfully'})
 
+class UserRoleView(APIView):
+    def put(self, request, pk):
+        user = get_auth_user(request)
+        if not user or user.role != 'admin':
+            return Response({'error': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
+
+        new_role = request.data.get('role', '').strip().lower()
+        if new_role not in ('user', 'admin'):
+            return Response({'error': 'Role must be either "user" or "admin"'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if pk == user.user_id and new_role != 'admin':
+            return Response({'error': 'You cannot remove admin role from your own account'}, status=status.HTTP_400_BAD_REQUEST)
+
+        target = UserAccount.objects.filter(user_id=pk).first()
+        if not target:
+            return Response({'error': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        target.role = new_role
+        target.save(update_fields=['role'])
+        log_activity(user.user_id, user.name, 'ADMIN_CHANGE_ROLE', 'User', pk, f"Changed role for {target.email} to {new_role}")
+        return Response({'message': f'{target.name} role updated to {new_role.upper()} successfully'})
+
 # ----------------------------------------------------
 # ROUTINES, PLANS, NOTES, SCHEDULES, MESSAGES, NOTIFICATIONS
 # ----------------------------------------------------

@@ -130,14 +130,25 @@ function updateGreeting() {
 }
 
 function switchPortalRole(role) {
-  state.portalRole = role;
-  document.getElementById('tabRoleUser').classList.toggle('active', role === 'user');
-  document.getElementById('tabRoleAdmin').classList.toggle('active', role === 'admin');
+  state.portalRole = role === 'admin' ? 'admin' : 'user';
+  document.getElementById('tabRoleUser').classList.toggle('active', state.portalRole === 'user');
+  document.getElementById('tabRoleAdmin').classList.toggle('active', state.portalRole === 'admin');
 
   const roleSelect = document.getElementById('authRoleSelect');
   if (roleSelect) {
-    roleSelect.value = role;
+    roleSelect.value = state.portalRole;
   }
+
+  if (state.authMode === 'signup') {
+    const submitBtn = document.getElementById('authSubmitBtn');
+    if (submitBtn) {
+      submitBtn.textContent = state.portalRole === 'admin' ? 'Create Admin account →' : 'Create User account →';
+    }
+  }
+}
+
+function syncAuthRoleFromSelect(role) {
+  switchPortalRole(role);
 }
 
 function toggleAuthMode(event) {
@@ -148,6 +159,11 @@ function toggleAuthMode(event) {
 
 function renderAuthMode() {
   const isSignup = state.authMode === 'signup';
+  const roleSelect = document.getElementById('authRoleSelect');
+  if (roleSelect) {
+    roleSelect.value = state.portalRole || 'user';
+  }
+
   document.getElementById('authFormTitle').textContent = isSignup ? 'Create account' : 'Welcome Back';
   document.getElementById('authFormSubtitle').textContent = isSignup
     ? 'Start building a calmer, clearer workflow.'
@@ -161,7 +177,9 @@ function renderAuthMode() {
     }
   });
 
-  document.getElementById('authSubmitBtn').textContent = isSignup ? 'Create account' : 'Login →';
+  document.getElementById('authSubmitBtn').textContent = isSignup
+    ? (state.portalRole === 'admin' ? 'Create Admin account →' : 'Create User account →')
+    : 'Login →';
   document.getElementById('authTogglePrompt').textContent = isSignup ? 'Already have an account?' : 'New to Taskaro?';
   document.getElementById('authToggleLink').textContent = isSignup ? 'Sign in' : 'Create Account →';
 
@@ -245,7 +263,19 @@ async function handleAuthSubmit(event) {
         body: JSON.stringify({ email, password, portalRole: state.portalRole })
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Login failed');
+      if (!res.ok) {
+        if (res.status === 403 && data.error) {
+          if (data.error.includes('"User Login"')) {
+            switchPortalRole('user');
+            throw new Error('This account is a User account. Switched to "User Login" tab — click Login → again.');
+          }
+          if (data.error.includes('"Admin Login"')) {
+            switchPortalRole('admin');
+            throw new Error('This account is an Admin account. Switched to "Admin Login" tab — click Login → again.');
+          }
+        }
+        throw new Error(data.error || 'Login failed');
+      }
 
       localStorage.setItem('taskaro_token', data.token);
       localStorage.setItem('taskaro_user', JSON.stringify(data.user));
@@ -2032,10 +2062,15 @@ function filterAdminUsersTable() {
         <td>${u.completed_tasks || 0}</td>
         <td style="font-size: 0.8rem; color: var(--text-light);">${timeAgo(u.created_at)}</td>
         <td>
-          <div style="display: flex; gap: 0.6rem;">
-            <a href="#" style="font-size: 0.85rem; font-weight: 600; color: ${isActive ? '#d97706' : '#059669'}; text-decoration: none;" onclick="toggleUserStatusNew('${u.user_id}', '${isActive ? 'deactivated' : 'active'}', event)">
-              ${isActive ? 'Suspend' : 'Activate'}
-            </a>
+          <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+            ${u.user_id !== (state.user && state.user.user_id) ? `
+              <a href="#" style="font-size: 0.82rem; font-weight: 600; color: ${u.role === 'admin' ? '#64748b' : '#4f46e5'}; text-decoration: none;" onclick="toggleUserRoleNew('${u.user_id}', '${u.role === 'admin' ? 'user' : 'admin'}', event)">
+                ${u.role === 'admin' ? 'Make User' : 'Make Admin'}
+              </a>
+              <a href="#" style="font-size: 0.82rem; font-weight: 600; color: ${isActive ? '#d97706' : '#059669'}; text-decoration: none;" onclick="toggleUserStatusNew('${u.user_id}', '${isActive ? 'deactivated' : 'active'}', event)">
+                ${isActive ? 'Suspend' : 'Activate'}
+              </a>
+            ` : '<span style="font-size: 0.8rem; color: var(--text-light);">You</span>'}
           </div>
         </td>
       </tr>
@@ -2048,6 +2083,17 @@ async function toggleUserStatusNew(userId, targetStatus, event) {
   try {
     await apiCall(`/users/${userId}/status`, 'PUT', { status: targetStatus });
     showToast(`User status updated to ${targetStatus}`, 'success');
+    await renderAdminUsersView();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function toggleUserRoleNew(userId, targetRole, event) {
+  if (event) event.preventDefault();
+  try {
+    const res = await apiCall(`/users/${userId}/role`, 'PUT', { role: targetRole });
+    showToast(res.message || `Role updated to ${targetRole}`, 'success');
     await renderAdminUsersView();
   } catch (err) {
     showToast(err.message, 'error');

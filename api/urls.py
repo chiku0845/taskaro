@@ -33,6 +33,7 @@ urlpatterns = [
     path('users', views.UserListView.as_view(), name='user_list'),
     path('users/assignable', views.AssignableUsersView.as_view(), name='assignable_users'),
     path('users/<str:pk>/status', views.UserStatusView.as_view(), name='user_status'),
+    path('users/<str:pk>/role', views.UserRoleView.as_view(), name='user_role'),
 
     # Routines
     path('routines', views.RoutineListView.as_view(), name='routine_list'),

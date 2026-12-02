@@ -174,7 +174,7 @@
           <!-- Role selector for Sign Up -->
           <div class="form-group signup-only">
             <label class="form-label">Account Role</label>
-            <select id="authRoleSelect" class="form-input">
+            <select id="authRoleSelect" class="form-input" onchange="syncAuthRoleFromSelect(this.value)">
               <option value="user">User (Standard Access)</option>
               <option value="admin">Admin (System Administrator)</option>
             </select>
@@ -1907,6 +1907,6 @@
   <div id="toastContainer" class="toast-container"></div>
 
   <!-- Main Application Script -->
-  <script src="app.js?v=2.5"></script>
+  <script src="app.js?v=2.6"></script>
 </body>
 </html>
