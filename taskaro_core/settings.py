@@ -63,11 +63,31 @@ DATABASE_URL = (
     or os.environ.get('DATABASE_PRIVATE_URL')
     or os.environ.get('DATABASE_PUBLIC_URL')
     or os.environ.get('POSTGRES_URL')
+    or os.environ.get('POSTGRES_PRIVATE_URL')
+    or os.environ.get('RAILWAY_DATABASE_URL')
     or ''
 ).strip()
+PG_HOST = (os.environ.get('PGHOST') or os.environ.get('POSTGRES_HOST') or '').strip()
+PG_NAME = (os.environ.get('PGDATABASE') or os.environ.get('POSTGRES_DB') or '').strip()
+PG_USER = (os.environ.get('PGUSER') or os.environ.get('POSTGRES_USER') or '').strip()
+PG_PASS = (os.environ.get('PGPASSWORD') or os.environ.get('POSTGRES_PASSWORD') or '').strip()
+PG_PORT = (os.environ.get('PGPORT') or os.environ.get('POSTGRES_PORT') or '5432').strip()
+
 if DATABASE_URL:
     DATABASES = {
-        'default': dj_database_url.config(default=DATABASE_URL, conn_max_age=600, ssl_require=False)
+        'default': dj_database_url.parse(DATABASE_URL, conn_max_age=600, ssl_require=False)
+    }
+elif PG_HOST and PG_NAME and PG_USER and PG_PASS:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': PG_NAME,
+            'USER': PG_USER,
+            'PASSWORD': PG_PASS,
+            'HOST': PG_HOST,
+            'PORT': PG_PORT,
+            'CONN_MAX_AGE': 600,
+        }
     }
 else:
     data_dir = BASE_DIR / 'data'

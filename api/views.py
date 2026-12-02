@@ -324,10 +324,21 @@ def get_db_status():
         or os.environ.get('RAILWAY_PROJECT_ID')
         or os.environ.get('RAILWAY_SERVICE_ID')
     )
+    has_db_url = bool(
+        os.environ.get('DATABASE_URL')
+        or os.environ.get('DATABASE_PRIVATE_URL')
+        or os.environ.get('DATABASE_PUBLIC_URL')
+        or os.environ.get('POSTGRES_URL')
+        or os.environ.get('POSTGRES_PRIVATE_URL')
+        or os.environ.get('RAILWAY_DATABASE_URL')
+    )
+    has_pg_vars = bool(os.environ.get('PGHOST') or os.environ.get('POSTGRES_HOST'))
     return {
         'database': vendor,
         'persistent': vendor == 'postgresql' or not is_railway,
         'isRailway': is_railway,
+        'hasDatabaseUrl': has_db_url,
+        'hasPgVars': has_pg_vars,
     }
 
 
@@ -1496,4 +1507,6 @@ class HealthCheckView(APIView):
             'database': db_info['database'],
             'persistent': db_info['persistent'],
             'isRailway': db_info['isRailway'],
+            'hasDatabaseUrl': db_info['hasDatabaseUrl'],
+            'hasPgVars': db_info['hasPgVars'],
         })
