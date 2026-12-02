@@ -403,6 +403,20 @@ async function loadUsersList() {
   }
 }
 
+async function loadAdminData() {
+  if (!isAdmin()) return;
+  try {
+    await Promise.all([
+      loadUsersList(),
+      loadProjects(),
+      loadTeams()
+    ]);
+    if (state.activeTab === 'admin-tasks') renderAdminTasksView();
+  } catch (err) {
+    console.error('Failed to refresh admin data:', err);
+  }
+}
+
 async function loadDashboardStats() {
   try {
     const data = await apiCall('/dashboard/stats');
