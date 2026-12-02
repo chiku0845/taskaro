@@ -68,4 +68,7 @@ urlpatterns = [
     # AI Chatbot (supports both /ai/ask and /ai/chat)
     path('ai/ask', views.AiChatView.as_view(), name='ai_ask'),
     path('ai/chat', views.AiChatView.as_view(), name='ai_chat'),
+
+    # Health & Database status
+    path('health', views.HealthCheckView.as_view(), name='health_check'),
 ]

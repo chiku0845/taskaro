@@ -1,8 +1,9 @@
 import math
+import os
 import secrets
 from datetime import datetime, timezone, timedelta
 import requests
-from django.db import models
+from django.db import connection, models
 from django.utils import timezone as dj_timezone
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -316,6 +317,20 @@ class GoogleOAuthView(APIView):
         except Exception as e:
             return Response({'error': f'Google authentication failed: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+def get_db_status():
+    vendor = connection.vendor  # 'postgresql' or 'sqlite'
+    is_railway = bool(
+        os.environ.get('RAILWAY_ENVIRONMENT')
+        or os.environ.get('RAILWAY_PROJECT_ID')
+        or os.environ.get('RAILWAY_SERVICE_ID')
+    )
+    return {
+        'database': vendor,
+        'persistent': vendor == 'postgresql' or not is_railway,
+        'isRailway': is_railway,
+    }
+
+
 # ----------------------------------------------------
 # DASHBOARD STATS VIEW
 # ----------------------------------------------------
@@ -341,6 +356,7 @@ class DashboardStatsView(APIView):
             users_count = UserAccount.objects.count()
             active_users = UserAccount.objects.filter(account_status='active').count()
 
+            db_info = get_db_status()
             return Response({
                 'role': 'admin',
                 'totalTasks': total,
@@ -351,7 +367,10 @@ class DashboardStatsView(APIView):
                 'overdue': 0,
                 'completionRate': rate,
                 'totalUsers': users_count,
-                'activeUsers': active_users
+                'activeUsers': active_users,
+                'database': db_info['database'],
+                'persistent': db_info['persistent'],
+                'isRailway': db_info['isRailway'],
             })
         else:
             team_ids = TeamMember.objects.filter(user_id=user.user_id).values_list('team_id', flat=True)
@@ -1467,3 +1486,14 @@ class AiChatView(APIView):
                 )
 
         return Response({'answer': reply, 'reply': reply})
+
+
+class HealthCheckView(APIView):
+    def get(self, request):
+        db_info = get_db_status()
+        return Response({
+            'status': 'ok',
+            'database': db_info['database'],
+            'persistent': db_info['persistent'],
+            'isRailway': db_info['isRailway'],
+        })

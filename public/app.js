@@ -466,6 +466,27 @@ async function loadDashboardStats() {
       const compRateEl = document.getElementById('analyticsCompRate');
       if (compRateEl) compRateEl.textContent = `${data.completionRate}%`;
 
+      const dbBanner = document.getElementById('adminDbStatusBanner');
+      if (dbBanner && data.database) {
+        dbBanner.style.display = 'block';
+        if (data.database === 'postgresql') {
+          dbBanner.style.background = 'rgba(16, 185, 129, 0.12)';
+          dbBanner.style.color = '#047857';
+          dbBanner.style.border = '1px solid rgba(16, 185, 129, 0.35)';
+          dbBanner.textContent = '🟢 PostgreSQL Cloud Database Connected — Tasks, Users, Teams & Projects are permanently saved across restarts.';
+        } else if (data.isRailway) {
+          dbBanner.style.background = 'rgba(239, 68, 68, 0.12)';
+          dbBanner.style.color = '#b91c1c';
+          dbBanner.style.border = '1px solid rgba(239, 68, 68, 0.35)';
+          dbBanner.textContent = '⚠️ Temporary SQLite Active on Railway: Link PostgreSQL (DATABASE_URL) in Railway Variables so your data never resets on redeploy!';
+        } else {
+          dbBanner.style.background = 'rgba(37, 99, 235, 0.08)';
+          dbBanner.style.color = '#1d4ed8';
+          dbBanner.style.border = '1px solid rgba(37, 99, 235, 0.25)';
+          dbBanner.textContent = '💾 Local SQLite Database Connected (data/taskaro_django.db).';
+        }
+      }
+
       if (state.activeTab === 'admin-dashboard') renderAdminDashboardCharts();
     } else {
       const total = data.totalTasks || 0;
