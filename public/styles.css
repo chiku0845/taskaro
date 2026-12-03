@@ -1216,9 +1216,6 @@ select.form-input option {
   word-break: break-word;
   overflow-wrap: anywhere;
 }
-  line-height: 1.15;
-  margin-bottom: 0.4rem;
-}
 
 .workspace-subtext {
   font-size: 1rem;
@@ -1661,8 +1658,6 @@ select.form-input option {
   color: var(--text-main);
   word-break: break-word;
   overflow-wrap: anywhere;
-}
-  color: var(--text-main);
 }
 
 .task-title-text.completed {
